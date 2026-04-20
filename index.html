@@ -1,0 +1,1885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Expense Tracker | Fin-Net-Track Suite</title>
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<!-- Firebase Compat SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<!-- PDF.js for PDF parsing -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+<style>
+:root {
+  --bg-dark: #0f1117;
+  --bg-sidebar: #161822;
+  --bg-card: #1c1f2e;
+  --bg-card-hover: #232740;
+  --bg-input: #252838;
+  --accent: #6c63ff;
+  --accent-glow: rgba(108,99,255,0.3);
+  --accent2: #00d4aa;
+  --accent3: #ff6b6b;
+  --accent4: #ffd93d;
+  --text-primary: #e8e6f0;
+  --text-secondary: #8b8a9e;
+  --text-muted: #5a596e;
+  --border: #2a2d40;
+  --border-light: #353850;
+  --success: #00d4aa;
+  --warning: #ffd93d;
+  --danger: #ff6b6b;
+  --sidebar-w: 240px;
+  --radius: 10px;
+  --radius-sm: 6px;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family: 'JetBrains Mono', monospace;
+  background: var(--bg-dark);
+  color: var(--text-primary);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ─── Sidebar ─── */
+.sidebar {
+  position: fixed; top:0; left:0; bottom:0;
+  width: var(--sidebar-w);
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  z-index: 100;
+  transition: transform 0.3s ease;
+}
+.sidebar-header {
+  padding: 20px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.sidebar-header h1 {
+  font-family: 'Syne', sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--accent);
+  letter-spacing: -0.5px;
+}
+.sidebar-header .subtitle {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 4px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+}
+.sidebar-nav { flex:1; padding: 12px 8px; overflow-y: auto; }
+.nav-section-title {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: var(--text-muted);
+  padding: 12px 12px 6px;
+}
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-secondary);
+  transition: all 0.2s;
+  margin-bottom: 2px;
+  position: relative;
+}
+.nav-item:hover { background: var(--bg-card); color: var(--text-primary); }
+.nav-item.active {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.nav-item .badge {
+  margin-left: auto;
+  background: var(--accent);
+  color: #fff;
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 10px;
+  font-weight: 700;
+}
+.nav-item.active .badge {
+  background: rgba(255,255,255,0.25);
+}
+.nav-item .remove-month {
+  display: none;
+  margin-left: auto;
+  background: var(--danger);
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+  width: 18px; height: 18px;
+  font-size: 11px;
+  cursor: pointer;
+  line-height: 16px;
+  text-align: center;
+}
+.nav-item:hover .remove-month { display: block; }
+.nav-item:hover .badge { display: none; }
+
+.sidebar-footer {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+}
+.auth-btn {
+  width: 100%;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.auth-btn:hover { background: var(--accent); border-color: var(--accent); }
+
+/* ─── Hamburger ─── */
+.hamburger {
+  display: none;
+  position: fixed; top:12px; left:12px;
+  z-index: 200;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  width: 40px; height: 40px;
+  border-radius: var(--radius-sm);
+  font-size: 20px;
+  cursor: pointer;
+  align-items: center; justify-content: center;
+}
+.overlay {
+  display: none;
+  position: fixed; inset:0;
+  background: rgba(0,0,0,0.6);
+  z-index: 90;
+}
+
+/* ─── Main ─── */
+.main { margin-left: var(--sidebar-w); padding: 24px; min-height: 100vh; }
+
+/* ─── Top Bar ─── */
+.top-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 24px;
+  flex-wrap: wrap; gap: 12px;
+}
+.top-bar h2 {
+  font-family: 'Syne', sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+}
+.fy-selector {
+  display: flex; align-items: center; gap: 8px;
+}
+.fy-selector select {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+}
+
+/* ─── Cards ─── */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 20px;
+}
+.card-title {
+  font-family: 'Syne', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 16px;
+  display: flex; align-items: center; gap: 8px;
+}
+
+/* ─── Upload Area ─── */
+.upload-zone {
+  border: 2px dashed var(--border-light);
+  border-radius: var(--radius);
+  padding: 40px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s;
+  position: relative;
+}
+.upload-zone:hover, .upload-zone.drag-over {
+  border-color: var(--accent);
+  background: rgba(108,99,255,0.05);
+}
+.upload-zone .icon { font-size: 36px; margin-bottom: 12px; }
+.upload-zone .label {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+.upload-zone .hint {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.upload-zone input { display: none; }
+
+.upload-config {
+  display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; align-items: center;
+}
+.upload-config select, .upload-config input[type="month"] {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+}
+.btn {
+  padding: 8px 18px;
+  border-radius: var(--radius-sm);
+  border: none;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { filter: brightness(1.15); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-sm { padding: 5px 10px; font-size: 10px; }
+.btn-outline {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+.btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ─── Stats Row ─── */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.stat-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+.stat-card .stat-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+.stat-card .stat-value {
+  font-family: 'Syne', sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+}
+.stat-card .stat-sub {
+  font-size: 10px;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+.green { color: var(--success); }
+.red { color: var(--danger); }
+.yellow { color: var(--warning); }
+.purple { color: var(--accent); }
+
+/* ─── Table ─── */
+.table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+th {
+  text-align: left;
+  padding: 10px 12px;
+  background: var(--bg-input);
+  color: var(--text-muted);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  position: sticky; top: 0;
+  border-bottom: 1px solid var(--border);
+}
+td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+tr:hover td { background: var(--bg-card-hover); }
+tr.dragging { opacity: 0.5; background: var(--accent-glow); }
+
+.category-pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  position: relative;
+}
+
+/* ─── Category Dropdown ─── */
+.cat-dropdown {
+  position: absolute;
+  top: 100%; left: 0;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 4px 0;
+  min-width: 180px;
+  z-index: 500;
+  max-height: 250px;
+  overflow-y: auto;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+}
+.cat-dropdown .cat-opt {
+  padding: 8px 14px;
+  font-size: 11px;
+  cursor: pointer;
+  display: flex; align-items: center; gap: 8px;
+  color: var(--text-secondary);
+}
+.cat-dropdown .cat-opt:hover {
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+}
+.cat-dropdown .cat-opt .dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ─── Comparison Table ─── */
+.comparison-table th { text-align: right; }
+.comparison-table th:first-child { text-align: left; }
+.comparison-table td { text-align: right; font-variant-numeric: tabular-nums; }
+.comparison-table td:first-child {
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.comparison-table tr.total-row td {
+  border-top: 2px solid var(--accent);
+  font-weight: 700;
+  color: var(--accent);
+}
+
+/* ─── Toast ─── */
+.toast-container {
+  position: fixed; bottom: 20px; right: 20px;
+  z-index: 9999;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.toast {
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 20px;
+  font-size: 12px;
+  color: var(--text-primary);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  animation: slideIn 0.3s ease;
+  display: flex; align-items: center; gap: 8px;
+}
+.toast.success { border-left: 3px solid var(--success); }
+.toast.error { border-left: 3px solid var(--danger); }
+.toast.info { border-left: 3px solid var(--accent); }
+
+@keyframes slideIn {
+  from { transform: translateX(100%); opacity:0; }
+  to { transform: translateX(0); opacity:1; }
+}
+
+/* ─── Processing Modal ─── */
+.modal-overlay {
+  display: none;
+  position: fixed; inset:0;
+  background: rgba(0,0,0,0.7);
+  z-index: 1000;
+  align-items: center; justify-content: center;
+}
+.modal-overlay.show { display: flex; }
+.modal-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 32px;
+  text-align: center;
+  max-width: 360px;
+}
+.spinner {
+  width: 40px; height: 40px;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin: 0 auto 16px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ─── FY Comparison View ─── */
+.month-bar {
+  display: flex; align-items: center; gap: 4px;
+  height: 20px;
+}
+.month-bar-segment {
+  height: 100%;
+  border-radius: 2px;
+  min-width: 2px;
+  transition: width 0.4s ease;
+}
+
+/* ─── Mobile ─── */
+@media (max-width: 768px) {
+  .sidebar { transform: translateX(-100%); }
+  .sidebar.open { transform: translateX(0); }
+  .hamburger { display: flex; }
+  .overlay.show { display: block; }
+  .main { margin-left: 0; padding: 16px; padding-top: 60px; }
+  .stats-row { grid-template-columns: repeat(2, 1fr); }
+  .top-bar h2 { font-size: 18px; }
+}
+
+/* ─── Scrollbar ─── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+/* ─── Custom Category Modal ─── */
+.custom-cat-modal {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.7);
+  z-index: 2000;
+  align-items: center; justify-content: center;
+}
+.custom-cat-modal.show { display: flex; }
+.custom-cat-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  width: 320px;
+}
+.custom-cat-box input {
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  margin: 12px 0;
+}
+.custom-cat-box .btn-row {
+  display: flex; gap: 8px; justify-content: flex-end;
+}
+
+/* ─── Empty State ─── */
+.empty-state {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--text-muted);
+}
+.empty-state .icon { font-size: 48px; margin-bottom: 16px; opacity: 0.5; }
+.empty-state p { font-size: 13px; }
+
+/* ─── Source label ─── */
+.source-label {
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--bg-input);
+  color: var(--text-muted);
+}
+</style>
+</head>
+<body>
+
+<!-- Hamburger -->
+<button class="hamburger" onclick="toggleSidebar()">☰</button>
+<div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
+
+<!-- Sidebar -->
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <h1>💳 Expense Tracker</h1>
+    <div class="subtitle">Fin-Net-Track Suite</div>
+  </div>
+  <nav class="sidebar-nav" id="sidebarNav">
+    <div class="nav-section-title">Dashboard</div>
+    <div class="nav-item active" data-tab="overview" onclick="switchTab('overview')">
+      📊 Overview
+    </div>
+    <div class="nav-item" data-tab="upload" onclick="switchTab('upload')">
+      📤 Upload Statements
+    </div>
+    <div class="nav-item" data-tab="comparison" onclick="switchTab('comparison')">
+      📈 FY Comparison
+    </div>
+    <div class="nav-section-title">Monthly Breakdowns</div>
+    <div id="monthNavItems"></div>
+  </nav>
+  <div class="sidebar-footer">
+    <div id="authStatus" style="font-size:10px;color:var(--text-muted);margin-bottom:8px;text-align:center;"></div>
+    <button class="auth-btn" id="authBtn" onclick="handleAuth()">
+      🔐 Sign in with Google
+    </button>
+  </div>
+</div>
+
+<!-- Main -->
+<div class="main" id="mainContent">
+
+  <!-- OVERVIEW TAB -->
+  <div class="tab-content" id="tab-overview">
+    <div class="top-bar">
+      <h2>Expense Overview</h2>
+      <div class="fy-selector">
+        <label style="font-size:11px;color:var(--text-muted);">FY:</label>
+        <select id="fySelect" onchange="changeFY()"></select>
+      </div>
+    </div>
+
+    <div class="stats-row" id="overviewStats"></div>
+
+    <div class="card">
+      <div class="card-title">📊 Monthly Trend</div>
+      <div id="trendChart" style="height:220px;position:relative;"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🏷️ Category Breakdown</div>
+      <div class="table-wrap">
+        <table id="catBreakdownTable">
+          <thead><tr><th>Category</th><th>Total</th><th>% Share</th><th>Txns</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- UPLOAD TAB -->
+  <div class="tab-content" id="tab-upload" style="display:none;">
+    <div class="top-bar">
+      <h2>Upload Statements</h2>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📄 Import Credit Card / Bank Statements</div>
+      <div class="upload-config">
+        <select id="sourceType">
+          <option value="credit_card">Credit Card</option>
+          <option value="bank">Bank Account</option>
+        </select>
+        <input type="text" id="sourceName" placeholder="e.g. HDFC CC, Kotak Savings" style="background:var(--bg-input);border:1px solid var(--border);color:var(--text-primary);padding:8px 12px;border-radius:var(--radius-sm);font-family:'JetBrains Mono',monospace;font-size:12px;flex:1;min-width:150px;">
+        <input type="month" id="statementMonth">
+      </div>
+
+      <div class="upload-zone" id="uploadZone" style="margin-top:16px;">
+        <div class="icon">📁</div>
+        <div class="label">Drop CSV / PDF statements here or tap to browse</div>
+        <div class="hint">Supports CSV and PDF formats • Multiple files allowed</div>
+        <input type="file" id="fileInput" accept=".csv,.pdf,.CSV,.PDF" multiple>
+      </div>
+
+      <div id="uploadedFilesList" style="margin-top:16px;"></div>
+    </div>
+
+    <div class="card" id="parsePreviewCard" style="display:none;">
+      <div class="card-title">👀 Parsed Transactions Preview</div>
+      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="confirmImport()">✓ Confirm & Import</button>
+        <button class="btn btn-outline" onclick="cancelPreview()">✗ Cancel</button>
+        <span id="previewCount" style="font-size:11px;color:var(--text-secondary);align-self:center;"></span>
+      </div>
+      <div class="table-wrap" style="max-height:400px;overflow-y:auto;">
+        <table id="previewTable">
+          <thead><tr><th>Date</th><th>Description</th><th>Amount</th><th>Category</th><th>Source</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPARISON TAB -->
+  <div class="tab-content" id="tab-comparison" style="display:none;">
+    <div class="top-bar">
+      <h2>FY Comparison</h2>
+      <div class="fy-selector">
+        <label style="font-size:11px;color:var(--text-muted);">FY:</label>
+        <select id="fySelectComp" onchange="renderComparison()"></select>
+        <button class="btn btn-outline btn-sm" onclick="exportComparisonCSV()">📥 Export CSV</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="table-wrap">
+        <table class="comparison-table" id="comparisonTable">
+          <thead><tr id="compHead"></tr></thead>
+          <tbody id="compBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MONTH TABS (dynamic) -->
+  <div id="monthTabsContainer"></div>
+
+</div>
+
+<!-- Processing Modal -->
+<div class="modal-overlay" id="processingModal">
+  <div class="modal-box">
+    <div class="spinner"></div>
+    <div style="font-size:13px;color:var(--text-primary);" id="processingText">Processing statement...</div>
+  </div>
+</div>
+
+<!-- Custom Category Modal -->
+<div class="custom-cat-modal" id="customCatModal">
+  <div class="custom-cat-box">
+    <div class="card-title">Add Custom Category</div>
+    <input type="text" id="customCatInput" placeholder="Enter category name">
+    <div class="btn-row">
+      <button class="btn btn-outline btn-sm" onclick="closeCustomCatModal()">Cancel</button>
+      <button class="btn btn-primary btn-sm" onclick="addCustomCategory()">Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// CONFIG & STATE
+// ═══════════════════════════════════════════════════════
+
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  authDomain: "expense-tracker-fnt.firebaseapp.com",
+  databaseURL: "https://expense-tracker-fnt-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "expense-tracker-fnt",
+  storageBucket: "expense-tracker-fnt.appspot.com",
+  messagingSenderId: "000000000000",
+  appId: "1:000000000000:web:xxxxxxxxxxxxxxxx"
+};
+
+// Default expense categories with colors
+const DEFAULT_CATEGORIES = {
+  'Food & Dining':     { color: '#ff6b6b', icon: '🍔' },
+  'Groceries':         { color: '#ee5a24', icon: '🛒' },
+  'Fuel & Transport':  { color: '#ffd93d', icon: '⛽' },
+  'Shopping':          { color: '#6c63ff', icon: '🛍️' },
+  'Entertainment':     { color: '#a855f7', icon: '🎬' },
+  'Utilities':         { color: '#00d4aa', icon: '💡' },
+  'Medical & Health':  { color: '#f368e0', icon: '🏥' },
+  'Insurance':         { color: '#0abde3', icon: '🛡️' },
+  'EMI & Loans':       { color: '#ff9f43', icon: '🏦' },
+  'Subscriptions':     { color: '#54a0ff', icon: '📱' },
+  'Travel':            { color: '#5f27cd', icon: '✈️' },
+  'Education':         { color: '#01a3a4', icon: '📚' },
+  'Rent & Housing':    { color: '#c44569', icon: '🏠' },
+  'Household':         { color: '#e17055', icon: '🏡' },
+  'Personal Care':     { color: '#fd79a8', icon: '💇' },
+  'Gifts & Donations': { color: '#fdcb6e', icon: '🎁' },
+  'Investments':       { color: '#00b894', icon: '📈' },
+  'Cash Withdrawal':   { color: '#b2bec3', icon: '💰' },
+  'Transfers':         { color: '#636e72', icon: '🔄' },
+  'Miscellaneous':     { color: '#dfe6e9', icon: '📦' }
+};
+
+// Keyword-to-category mapping for auto-categorization
+const CATEGORY_KEYWORDS = {
+  'Food & Dining': ['swiggy','zomato','restaurant','cafe','pizza','burger','food','dining','dominos','mcdonalds','kfc','starbucks','biryani','hotel','eat','dine','uber eats','eatery','dhaba','canteen','mess','tiffin','chaayos','subway'],
+  'Groceries': ['bigbasket','blinkit','zepto','grocery','supermarket','dmart','reliance fresh','more','nature basket','jio mart','dunzo','vegetables','fruits','grofers','instamart','milk','store','provision','kirana'],
+  'Fuel & Transport': ['fuel','petrol','diesel','bpcl','hpcl','iocl','indian oil','bharat petroleum','hp','shell','uber','ola','rapido','metro','cab','auto','namma yatri','parking','toll','fastag'],
+  'Shopping': ['amazon','flipkart','myntra','ajio','nykaa','meesho','tata cliq','shopping','mall','croma','reliance digital','vijay sales','decathlon','ikea','h&m','zara','westside','lifestyle'],
+  'Entertainment': ['netflix','hotstar','prime video','spotify','gaana','cinema','movie','pvr','inox','book my show','bookmyshow','gaming','playstation','xbox','steam'],
+  'Utilities': ['electricity','water','gas','piped gas','internet','broadband','airtel','jio','vi','vodafone','bsnl','wifi','postpaid','prepaid','recharge','mobile bill','dth','tata play'],
+  'Medical & Health': ['pharmacy','medical','hospital','doctor','apollo','medplus','netmeds','pharmeasy','1mg','lab','pathology','diagnostic','clinic','dental','eye','health','wellness','gym','cure.fit','cult.fit'],
+  'Insurance': ['insurance','lic','hdfc life','sbi life','icici pru','premium','policy','term plan','health insurance','star health','care health'],
+  'EMI & Loans': ['emi','loan','bajaj finserv','hdfc ltd','home loan','car loan','personal loan','credit card payment','minimum due','outstanding'],
+  'Subscriptions': ['subscription','membership','annual','renewal','apple','google play','youtube','icloud','linkedin premium','adobe','microsoft 365','notion','chatgpt','claude'],
+  'Travel': ['makemytrip','goibibo','irctc','cleartrip','yatra','booking.com','airbnb','hotel','flight','railway','bus','redbus','airport','luggage','visa','passport'],
+  'Education': ['coursera','udemy','skillshare','tuition','school','college','university','exam','book','educational','coaching','byju','unacademy','upgrad'],
+  'Rent & Housing': ['rent','maintenance','society','apartment','flat','housing','property','broker','pg '],
+  'Household': ['furniture','appliance','repair','plumber','electrician','carpenter','paint','home','hardware','bathroom','kitchen'],
+  'Personal Care': ['salon','barber','spa','beauty','cosmetic','grooming','haircut','parlour','lakme','naturals'],
+  'Gifts & Donations': ['gift','donation','charity','temple','church','mosque','ngo','ketto','milaap','give india'],
+  'Investments': ['mutual fund','sip','stocks','shares','zerodha','groww','upstox','angel','mf','investment','nps','ppf','fd','fixed deposit'],
+  'Cash Withdrawal': ['atm','cash withdrawal','cash','neft self','imps self'],
+  'Transfers': ['transfer','neft','imps','upi','rtgs','fund transfer','sent to','paid to']
+};
+
+let APP_STATE = {
+  currentFY: getCurrentFY(),
+  currentTab: 'overview',
+  transactions: {},  // { "FY2025-26": { "2025-04": [...], "2025-05": [...] } }
+  categories: { ...DEFAULT_CATEGORIES },
+  customCategories: {},
+  pendingTransactions: [],
+  firebaseReady: false,
+  user: null
+};
+
+// ═══════════════════════════════════════════════════════
+// UTILITY FUNCTIONS
+// ═══════════════════════════════════════════════════════
+
+function getCurrentFY() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  return m >= 3 ? `FY${y}-${(y+1).toString().slice(2)}` : `FY${y-1}-${y.toString().slice(2)}`;
+}
+
+function getFYMonths(fy) {
+  const startYear = parseInt(fy.replace('FY','').split('-')[0]);
+  const months = [];
+  for(let m=3; m<=11; m++) months.push(`${startYear}-${String(m+1).padStart(2,'0')}`);
+  for(let m=0; m<=2; m++) months.push(`${startYear+1}-${String(m+1).padStart(2,'0')}`);
+  return months;
+}
+
+function getMonthLabel(ym) {
+  const [y,m] = ym.split('-');
+  const labels = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${labels[parseInt(m)-1]} ${y}`;
+}
+
+function getShortMonth(ym) {
+  const m = parseInt(ym.split('-')[1]);
+  return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1];
+}
+
+function formatCurrency(n) {
+  if(n === undefined || n === null || isNaN(n)) return '₹0';
+  const abs = Math.abs(n);
+  if(abs >= 10000000) return '₹' + (n/10000000).toFixed(2) + ' Cr';
+  if(abs >= 100000) return '₹' + (n/100000).toFixed(2) + ' L';
+  return '₹' + n.toLocaleString('en-IN', {maximumFractionDigits:0});
+}
+
+function showToast(msg, type='info') {
+  const c = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.innerHTML = `${type==='success'?'✓':type==='error'?'✗':'ℹ'} ${msg}`;
+  c.appendChild(t);
+  setTimeout(() => { t.style.opacity='0'; setTimeout(()=>t.remove(),300); }, 3000);
+}
+
+function showProcessing(msg) {
+  document.getElementById('processingText').textContent = msg;
+  document.getElementById('processingModal').classList.add('show');
+}
+function hideProcessing() {
+  document.getElementById('processingModal').classList.remove('show');
+}
+
+// ═══════════════════════════════════════════════════════
+// FIREBASE
+// ═══════════════════════════════════════════════════════
+
+let firebaseApp, firebaseAuth, firebaseDB;
+
+function initFirebase() {
+  try {
+    firebaseApp = firebase.initializeApp(FIREBASE_CONFIG);
+    firebaseAuth = firebase.auth();
+    firebaseDB = firebase.database();
+    
+    firebaseAuth.onAuthStateChanged(user => {
+      APP_STATE.user = user;
+      updateAuthUI();
+      if(user) {
+        loadFromFirebase();
+      } else {
+        loadFromLocal();
+      }
+    });
+    APP_STATE.firebaseReady = true;
+  } catch(e) {
+    console.warn('Firebase init failed, using localStorage:', e);
+    loadFromLocal();
+  }
+}
+
+function handleAuth() {
+  if(APP_STATE.user) {
+    firebaseAuth.signOut();
+    showToast('Signed out', 'info');
+  } else {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    firebaseAuth.signInWithPopup(provider).then(() => {
+      showToast('Signed in!', 'success');
+    }).catch(e => {
+      showToast('Auth failed: ' + e.message, 'error');
+    });
+  }
+}
+
+function updateAuthUI() {
+  const btn = document.getElementById('authBtn');
+  const status = document.getElementById('authStatus');
+  if(APP_STATE.user) {
+    btn.innerHTML = '🚪 Sign Out';
+    status.textContent = APP_STATE.user.displayName || APP_STATE.user.email;
+  } else {
+    btn.innerHTML = '🔐 Sign in with Google';
+    status.textContent = 'Local mode';
+  }
+}
+
+function saveData() {
+  const data = {
+    transactions: APP_STATE.transactions,
+    customCategories: APP_STATE.customCategories
+  };
+  
+  if(APP_STATE.user && APP_STATE.firebaseReady) {
+    firebaseDB.ref(`expense-tracker/${APP_STATE.user.uid}`).set(data)
+      .catch(e => console.warn('Firebase save failed:', e));
+  }
+  localStorage.setItem('expense_tracker_data', JSON.stringify(data));
+}
+
+function loadFromFirebase() {
+  if(!APP_STATE.user) return;
+  firebaseDB.ref(`expense-tracker/${APP_STATE.user.uid}`).once('value').then(snap => {
+    const data = snap.val();
+    if(data) {
+      APP_STATE.transactions = data.transactions || {};
+      APP_STATE.customCategories = data.customCategories || {};
+      Object.assign(APP_STATE.categories, APP_STATE.customCategories);
+    }
+    initUI();
+    showToast('Synced from cloud', 'success');
+  }).catch(() => {
+    loadFromLocal();
+  });
+}
+
+function loadFromLocal() {
+  try {
+    const raw = localStorage.getItem('expense_tracker_data');
+    if(raw) {
+      const data = JSON.parse(raw);
+      APP_STATE.transactions = data.transactions || {};
+      APP_STATE.customCategories = data.customCategories || {};
+      Object.assign(APP_STATE.categories, APP_STATE.customCategories);
+    }
+  } catch(e) {}
+  initUI();
+}
+
+// ═══════════════════════════════════════════════════════
+// AUTO-CATEGORIZATION
+// ═══════════════════════════════════════════════════════
+
+function categorizeTransaction(description) {
+  const desc = (description || '').toLowerCase();
+  for(const [cat, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
+    for(const kw of keywords) {
+      if(desc.includes(kw.toLowerCase())) return cat;
+    }
+  }
+  return 'Miscellaneous';
+}
+
+function getCategoryColor(cat) {
+  return (APP_STATE.categories[cat] || DEFAULT_CATEGORIES['Miscellaneous']).color;
+}
+
+// ═══════════════════════════════════════════════════════
+// CSV PARSING
+// ═══════════════════════════════════════════════════════
+
+function parseCSV(text) {
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  if(lines.length < 2) return [];
+  
+  // Detect delimiter
+  const delim = lines[0].includes('\t') ? '\t' : ',';
+  
+  // Parse header
+  const headers = parseCSVLine(lines[0], delim).map(h => h.trim().toLowerCase());
+  
+  // Find relevant columns
+  const dateCol = headers.findIndex(h => /date|txn.?date|transaction.?date|posting.?date|value.?date/.test(h));
+  const descCol = headers.findIndex(h => /desc|narr|particular|detail|remark|transaction|merchant/.test(h));
+  const amtCol = headers.findIndex(h => /amount|debit|spent|transaction.?amount/.test(h));
+  const creditCol = headers.findIndex(h => /credit|deposit|received/.test(h));
+  
+  if(dateCol === -1 || descCol === -1) {
+    // Try fixed-width or positional fallback
+    return parseGenericCSV(lines, delim);
+  }
+  
+  const transactions = [];
+  for(let i = 1; i < lines.length; i++) {
+    const cols = parseCSVLine(lines[i], delim);
+    if(cols.length < 3) continue;
+    
+    const dateStr = cols[dateCol]?.trim();
+    const desc = cols[descCol]?.trim();
+    let amount = 0;
+    
+    if(amtCol !== -1) {
+      amount = parseAmount(cols[amtCol]);
+    }
+    // If there's a separate credit column and amount is 0, check credit
+    if(creditCol !== -1 && amount === 0) {
+      amount = -parseAmount(cols[creditCol]); // credits are negative expenses
+    }
+    
+    if(!dateStr || !desc || amount === 0) continue;
+    
+    const parsedDate = parseDate(dateStr);
+    if(!parsedDate) continue;
+    
+    transactions.push({
+      id: generateId(),
+      date: parsedDate,
+      description: desc,
+      amount: Math.abs(amount),
+      type: amount > 0 ? 'debit' : 'credit',
+      category: categorizeTransaction(desc),
+      source: document.getElementById('sourceName').value || 'Unknown',
+      sourceType: document.getElementById('sourceType').value
+    });
+  }
+  return transactions;
+}
+
+function parseCSVLine(line, delim) {
+  const result = [];
+  let current = '';
+  let inQuotes = false;
+  for(let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if(c === '"') { inQuotes = !inQuotes; }
+    else if(c === delim && !inQuotes) { result.push(current); current = ''; }
+    else { current += c; }
+  }
+  result.push(current);
+  return result;
+}
+
+function parseGenericCSV(lines, delim) {
+  // Fallback: try to find date, description, amount by position
+  const transactions = [];
+  for(let i = 0; i < lines.length; i++) {
+    const cols = parseCSVLine(lines[i], delim);
+    // Look for a line that starts with a date-like value
+    const dateStr = cols.find(c => parseDate(c.trim()));
+    if(!dateStr) continue;
+    
+    // Find numeric amount
+    let amount = 0;
+    let desc = '';
+    for(const c of cols) {
+      const n = parseAmount(c);
+      if(n !== 0 && !parseDate(c.trim())) {
+        if(amount === 0) amount = n;
+      } else if(c.trim().length > 3 && !parseDate(c.trim()) && isNaN(parseFloat(c.replace(/[,₹\s]/g,'')))) {
+        desc += (desc ? ' ' : '') + c.trim();
+      }
+    }
+    
+    if(amount !== 0 && desc) {
+      transactions.push({
+        id: generateId(),
+        date: parseDate(dateStr.trim()),
+        description: desc,
+        amount: Math.abs(amount),
+        type: amount > 0 ? 'debit' : 'credit',
+        category: categorizeTransaction(desc),
+        source: document.getElementById('sourceName').value || 'Unknown',
+        sourceType: document.getElementById('sourceType').value
+      });
+    }
+  }
+  return transactions;
+}
+
+function parseAmount(str) {
+  if(!str) return 0;
+  const cleaned = str.replace(/[₹,\s"]/g, '').trim();
+  if(!cleaned || cleaned === '-' || cleaned === '') return 0;
+  const n = parseFloat(cleaned);
+  return isNaN(n) ? 0 : n;
+}
+
+function parseDate(str) {
+  if(!str) return null;
+  str = str.replace(/['"]/g, '').trim();
+  
+  // DD/MM/YYYY or DD-MM-YYYY
+  let m = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+  if(m) {
+    const y = m[3].length === 2 ? '20' + m[3] : m[3];
+    return `${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+  }
+  
+  // YYYY-MM-DD
+  m = str.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+  if(m) return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+  
+  // DD Mon YYYY or DD-Mon-YYYY
+  m = str.match(/^(\d{1,2})[\s\-]+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\s\-]+(\d{2,4})$/i);
+  if(m) {
+    const months = {jan:'01',feb:'02',mar:'03',apr:'04',may:'05',jun:'06',jul:'07',aug:'08',sep:'09',oct:'10',nov:'11',dec:'12'};
+    const y = m[3].length === 2 ? '20' + m[3] : m[3];
+    return `${y}-${months[m[2].toLowerCase().slice(0,3)]}-${m[1].padStart(2,'0')}`;
+  }
+  
+  // Mon DD, YYYY
+  m = str.match(/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2}),?\s*(\d{4})$/i);
+  if(m) {
+    const months = {jan:'01',feb:'02',mar:'03',apr:'04',may:'05',jun:'06',jul:'07',aug:'08',sep:'09',oct:'10',nov:'11',dec:'12'};
+    return `${m[3]}-${months[m[1].toLowerCase().slice(0,3)]}-${m[2].padStart(2,'0')}`;
+  }
+  
+  return null;
+}
+
+function generateId() {
+  return 'tx_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2,7);
+}
+
+// ═══════════════════════════════════════════════════════
+// PDF PARSING
+// ═══════════════════════════════════════════════════════
+
+async function parsePDF(file) {
+  const arrayBuffer = await file.arrayBuffer();
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  
+  const pdf = await pdfjsLib.getDocument(arrayBuffer).promise;
+  let fullText = '';
+  
+  for(let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    const pageText = content.items.map(item => item.str).join(' ');
+    fullText += pageText + '\n';
+  }
+  
+  return extractTransactionsFromText(fullText);
+}
+
+function extractTransactionsFromText(text) {
+  const transactions = [];
+  const lines = text.split(/\n/);
+  
+  // Combined regex for various statement formats
+  const dateAmtRegex = /(\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}|\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{2,4})/gi;
+  const amountRegex = /[\s,](\d{1,3}(?:,\d{2,3})*(?:\.\d{2})?)\s/g;
+  
+  for(const line of lines) {
+    const dateMatches = line.match(dateAmtRegex);
+    if(!dateMatches) continue;
+    
+    const date = parseDate(dateMatches[0]);
+    if(!date) continue;
+    
+    // Extract amounts from the line
+    const amounts = [];
+    let am;
+    const cleanLine = line;
+    const amtRe = /(\d{1,3}(?:,\d{2,3})*(?:\.\d{1,2})?)/g;
+    while((am = amtRe.exec(cleanLine)) !== null) {
+      const val = parseFloat(am[1].replace(/,/g, ''));
+      if(val > 1 && val < 10000000) amounts.push(val);
+    }
+    
+    if(amounts.length === 0) continue;
+    
+    // Get description - text between date and first amount
+    let desc = line.replace(dateMatches[0], '').trim();
+    // Remove amounts from description
+    for(const a of amounts) {
+      desc = desc.replace(a.toLocaleString('en-IN'), '').replace(a.toString(), '');
+    }
+    desc = desc.replace(/[,\s]+$/, '').replace(/^\s*[,\s]+/, '').trim();
+    if(desc.length < 3) desc = 'Transaction';
+    
+    // Use the last amount as the transaction amount (common in CC statements)
+    const amount = amounts[amounts.length - 1];
+    
+    transactions.push({
+      id: generateId(),
+      date: date,
+      description: desc.slice(0, 120),
+      amount: amount,
+      type: 'debit',
+      category: categorizeTransaction(desc),
+      source: document.getElementById('sourceName').value || 'Unknown',
+      sourceType: document.getElementById('sourceType').value
+    });
+  }
+  
+  return transactions;
+}
+
+// ═══════════════════════════════════════════════════════
+// FILE UPLOAD HANDLING
+// ═══════════════════════════════════════════════════════
+
+function initUpload() {
+  const zone = document.getElementById('uploadZone');
+  const input = document.getElementById('fileInput');
+  
+  // Set default month
+  const now = new Date();
+  document.getElementById('statementMonth').value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+  
+  zone.addEventListener('click', () => input.click());
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    handleFiles(e.dataTransfer.files);
+  });
+  input.addEventListener('change', e => handleFiles(e.target.files));
+}
+
+async function handleFiles(files) {
+  if(!files || files.length === 0) return;
+  
+  const sourceName = document.getElementById('sourceName').value;
+  if(!sourceName) {
+    showToast('Please enter a source name (e.g. HDFC CC)', 'error');
+    return;
+  }
+  
+  showProcessing(`Processing ${files.length} file(s)...`);
+  
+  let allTransactions = [];
+  
+  for(const file of files) {
+    try {
+      let txns = [];
+      if(file.name.toLowerCase().endsWith('.csv')) {
+        const text = await file.text();
+        txns = parseCSV(text);
+      } else if(file.name.toLowerCase().endsWith('.pdf')) {
+        txns = await parsePDF(file);
+      } else {
+        showToast(`Unsupported file: ${file.name}`, 'error');
+        continue;
+      }
+      
+      allTransactions = allTransactions.concat(txns);
+      showToast(`Parsed ${txns.length} transactions from ${file.name}`, 'success');
+    } catch(e) {
+      console.error('Parse error:', e);
+      showToast(`Error parsing ${file.name}: ${e.message}`, 'error');
+    }
+  }
+  
+  hideProcessing();
+  
+  if(allTransactions.length > 0) {
+    // Filter only debits (expenses)
+    APP_STATE.pendingTransactions = allTransactions.filter(t => t.type === 'debit');
+    showPreview();
+  } else {
+    showToast('No transactions found. Try a different file format.', 'error');
+  }
+  
+  document.getElementById('fileInput').value = '';
+}
+
+function showPreview() {
+  const card = document.getElementById('parsePreviewCard');
+  const tbody = document.querySelector('#previewTable tbody');
+  const count = document.getElementById('previewCount');
+  
+  card.style.display = 'block';
+  count.textContent = `${APP_STATE.pendingTransactions.length} transactions found`;
+  
+  tbody.innerHTML = APP_STATE.pendingTransactions.map((t, i) => `
+    <tr>
+      <td>${t.date}</td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;" title="${t.description}">${t.description}</td>
+      <td style="text-align:right;font-weight:600;">${formatCurrency(t.amount)}</td>
+      <td>
+        <span class="category-pill" style="background:${getCategoryColor(t.category)}22;color:${getCategoryColor(t.category)};" onclick="showCatDropdown(event, 'pending', ${i})">
+          ${t.category}
+        </span>
+      </td>
+      <td><span class="source-label">${t.source}</span></td>
+    </tr>
+  `).join('');
+}
+
+function cancelPreview() {
+  document.getElementById('parsePreviewCard').style.display = 'none';
+  APP_STATE.pendingTransactions = [];
+}
+
+function confirmImport() {
+  const monthVal = document.getElementById('statementMonth').value;
+  if(!monthVal) {
+    showToast('Please select statement month', 'error');
+    return;
+  }
+  
+  const fy = getTransactionFY(monthVal);
+  
+  if(!APP_STATE.transactions[fy]) APP_STATE.transactions[fy] = {};
+  if(!APP_STATE.transactions[fy][monthVal]) APP_STATE.transactions[fy][monthVal] = [];
+  
+  // Merge — avoid duplicates by checking description+amount+date
+  const existing = APP_STATE.transactions[fy][monthVal];
+  let added = 0;
+  
+  for(const t of APP_STATE.pendingTransactions) {
+    const isDupe = existing.some(e => 
+      e.date === t.date && 
+      e.description === t.description && 
+      Math.abs(e.amount - t.amount) < 1
+    );
+    if(!isDupe) {
+      existing.push(t);
+      added++;
+    }
+  }
+  
+  APP_STATE.transactions[fy][monthVal] = existing;
+  saveData();
+  
+  showToast(`Imported ${added} transactions into ${getMonthLabel(monthVal)}`, 'success');
+  cancelPreview();
+  buildMonthNav();
+  renderAllViews();
+  switchTab('month_' + monthVal);
+}
+
+function getTransactionFY(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  if(m >= 4) return `FY${y}-${(y+1).toString().slice(2)}`;
+  return `FY${y-1}-${y.toString().slice(2)}`;
+}
+
+// ═══════════════════════════════════════════════════════
+// CATEGORY DROPDOWN
+// ═══════════════════════════════════════════════════════
+
+let openDropdown = null;
+
+function showCatDropdown(event, context, index) {
+  event.stopPropagation();
+  closeCatDropdown();
+  
+  const pill = event.target;
+  const rect = pill.getBoundingClientRect();
+  
+  const dd = document.createElement('div');
+  dd.className = 'cat-dropdown';
+  dd.style.position = 'fixed';
+  dd.style.top = (rect.bottom + 4) + 'px';
+  dd.style.left = rect.left + 'px';
+  
+  // Adjust if off-screen
+  setTimeout(() => {
+    const ddRect = dd.getBoundingClientRect();
+    if(ddRect.bottom > window.innerHeight) {
+      dd.style.top = (rect.top - ddRect.height - 4) + 'px';
+    }
+    if(ddRect.right > window.innerWidth) {
+      dd.style.left = (window.innerWidth - ddRect.width - 12) + 'px';
+    }
+  }, 0);
+  
+  const allCats = Object.keys(APP_STATE.categories);
+  allCats.forEach(cat => {
+    const opt = document.createElement('div');
+    opt.className = 'cat-opt';
+    opt.innerHTML = `<span class="dot" style="background:${getCategoryColor(cat)}"></span>${cat}`;
+    opt.addEventListener('click', (e) => {
+      e.stopPropagation();
+      changeCategory(context, index, cat);
+      closeCatDropdown();
+    });
+    dd.appendChild(opt);
+  });
+  
+  // Add custom option
+  const customOpt = document.createElement('div');
+  customOpt.className = 'cat-opt';
+  customOpt.innerHTML = '<span class="dot" style="background:var(--text-muted)">+</span> Add Custom Category';
+  customOpt.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeCatDropdown();
+    openCustomCatModal(context, index);
+  });
+  dd.appendChild(customOpt);
+  
+  document.body.appendChild(dd);
+  openDropdown = dd;
+}
+
+function closeCatDropdown() {
+  if(openDropdown) {
+    openDropdown.remove();
+    openDropdown = null;
+  }
+}
+
+document.addEventListener('click', closeCatDropdown);
+
+function changeCategory(context, index, newCat) {
+  if(context === 'pending') {
+    APP_STATE.pendingTransactions[index].category = newCat;
+    showPreview();
+  } else {
+    // context = "FY_MONTH"
+    const [fy, month] = context.split('|');
+    if(APP_STATE.transactions[fy] && APP_STATE.transactions[fy][month]) {
+      APP_STATE.transactions[fy][month][index].category = newCat;
+      saveData();
+      renderMonthTab(month, fy);
+      renderAllViews();
+    }
+  }
+  showToast(`Moved to "${newCat}"`, 'success');
+}
+
+// ═══════════════════════════════════════════════════════
+// CUSTOM CATEGORY
+// ═══════════════════════════════════════════════════════
+
+let customCatCallback = null;
+
+function openCustomCatModal(context, index) {
+  document.getElementById('customCatModal').classList.add('show');
+  document.getElementById('customCatInput').value = '';
+  document.getElementById('customCatInput').focus();
+  customCatCallback = { context, index };
+}
+
+function closeCustomCatModal() {
+  document.getElementById('customCatModal').classList.remove('show');
+  customCatCallback = null;
+}
+
+function addCustomCategory() {
+  const name = document.getElementById('customCatInput').value.trim();
+  if(!name) return;
+  
+  // Random color
+  const colors = ['#ff6b6b','#ffd93d','#6c63ff','#00d4aa','#a855f7','#f368e0','#0abde3','#ff9f43','#54a0ff','#5f27cd'];
+  const color = colors[Math.floor(Math.random() * colors.length)];
+  
+  APP_STATE.categories[name] = { color, icon: '🏷️' };
+  APP_STATE.customCategories[name] = { color, icon: '🏷️' };
+  
+  if(customCatCallback) {
+    changeCategory(customCatCallback.context, customCatCallback.index, name);
+  }
+  
+  saveData();
+  closeCustomCatModal();
+  showToast(`Category "${name}" added`, 'success');
+}
+
+// ═══════════════════════════════════════════════════════
+// NAVIGATION & TABS
+// ═══════════════════════════════════════════════════════
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('overlay').classList.toggle('show');
+}
+
+function switchTab(tabId) {
+  APP_STATE.currentTab = tabId;
+  
+  // Hide all tab-content
+  document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+  
+  // Show selected
+  const tabEl = document.getElementById('tab-' + tabId);
+  if(tabEl) {
+    tabEl.style.display = 'block';
+  }
+  
+  // Update nav
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  const navItem = document.querySelector(`.nav-item[data-tab="${tabId}"]`);
+  if(navItem) navItem.classList.add('active');
+  
+  // Close sidebar on mobile
+  if(window.innerWidth <= 768) {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('overlay').classList.remove('show');
+  }
+}
+
+function buildMonthNav() {
+  const container = document.getElementById('monthNavItems');
+  const fy = APP_STATE.currentFY;
+  const fyData = APP_STATE.transactions[fy] || {};
+  const months = Object.keys(fyData).sort();
+  
+  container.innerHTML = months.map(m => {
+    const count = fyData[m]?.length || 0;
+    return `
+      <div class="nav-item" data-tab="month_${m}" onclick="switchTab('month_${m}')">
+        📅 ${getMonthLabel(m)}
+        <span class="badge">${count}</span>
+        <button class="remove-month" onclick="event.stopPropagation();removeMonth('${fy}','${m}')" title="Remove month">×</button>
+      </div>
+    `;
+  }).join('');
+  
+  // Build month tab contents
+  buildMonthTabs();
+}
+
+function buildMonthTabs() {
+  const container = document.getElementById('monthTabsContainer');
+  const fy = APP_STATE.currentFY;
+  const fyData = APP_STATE.transactions[fy] || {};
+  
+  container.innerHTML = '';
+  
+  for(const month of Object.keys(fyData).sort()) {
+    const div = document.createElement('div');
+    div.className = 'tab-content';
+    div.id = 'tab-month_' + month;
+    div.style.display = 'none';
+    container.appendChild(div);
+    renderMonthTab(month, fy);
+  }
+}
+
+function removeMonth(fy, month) {
+  if(!confirm(`Remove all ${getMonthLabel(month)} transactions?`)) return;
+  if(APP_STATE.transactions[fy]) {
+    delete APP_STATE.transactions[fy][month];
+    saveData();
+    buildMonthNav();
+    renderAllViews();
+    switchTab('overview');
+    showToast(`Removed ${getMonthLabel(month)}`, 'info');
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// RENDER: MONTH TAB
+// ═══════════════════════════════════════════════════════
+
+function renderMonthTab(month, fy) {
+  const tab = document.getElementById('tab-month_' + month);
+  if(!tab) return;
+  
+  const txns = (APP_STATE.transactions[fy] && APP_STATE.transactions[fy][month]) || [];
+  const totalExpense = txns.reduce((s, t) => s + t.amount, 0);
+  
+  // Group by category
+  const catTotals = {};
+  txns.forEach(t => {
+    if(!catTotals[t.category]) catTotals[t.category] = { total: 0, count: 0 };
+    catTotals[t.category].total += t.amount;
+    catTotals[t.category].count++;
+  });
+  
+  // Group by source
+  const sources = [...new Set(txns.map(t => t.source))];
+  
+  tab.innerHTML = `
+    <div class="top-bar">
+      <h2>📅 ${getMonthLabel(month)}</h2>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-outline btn-sm" onclick="exportMonthCSV('${fy}','${month}')">📥 Export</button>
+      </div>
+    </div>
+    
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-label">Total Spend</div>
+        <div class="stat-value red">${formatCurrency(totalExpense)}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Transactions</div>
+        <div class="stat-value purple">${txns.length}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Categories</div>
+        <div class="stat-value green">${Object.keys(catTotals).length}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Sources</div>
+        <div class="stat-value yellow">${sources.length}</div>
+        <div class="stat-sub">${sources.join(', ')}</div>
+      </div>
+    </div>
+    
+    <div class="card">
+      <div class="card-title">🏷️ Category Breakdown</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Category</th><th style="text-align:right">Amount</th><th style="text-align:right">%</th><th style="text-align:right">Txns</th></tr></thead>
+          <tbody>
+            ${Object.entries(catTotals)
+              .sort((a,b) => b[1].total - a[1].total)
+              .map(([cat, data]) => `
+                <tr>
+                  <td><span class="category-pill" style="background:${getCategoryColor(cat)}22;color:${getCategoryColor(cat)};">${cat}</span></td>
+                  <td style="text-align:right;font-weight:600;">${formatCurrency(data.total)}</td>
+                  <td style="text-align:right;color:var(--text-secondary);">${totalExpense ? (data.total/totalExpense*100).toFixed(1) : 0}%</td>
+                  <td style="text-align:right;">${data.count}</td>
+                </tr>
+              `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    
+    <div class="card">
+      <div class="card-title">📋 All Transactions <span style="font-size:10px;color:var(--text-muted);font-weight:400;margin-left:8px;">Click category to reassign</span></div>
+      <div class="table-wrap" style="max-height:500px;overflow-y:auto;">
+        <table>
+          <thead><tr><th>Date</th><th>Description</th><th style="text-align:right">Amount</th><th>Category</th><th>Source</th></tr></thead>
+          <tbody>
+            ${txns.sort((a,b) => a.date.localeCompare(b.date)).map((t, i) => `
+              <tr>
+                <td>${t.date}</td>
+                <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;" title="${t.description}">${t.description}</td>
+                <td style="text-align:right;font-weight:600;">${formatCurrency(t.amount)}</td>
+                <td>
+                  <span class="category-pill" style="background:${getCategoryColor(t.category)}22;color:${getCategoryColor(t.category)};cursor:pointer;" onclick="showCatDropdown(event, '${fy}|${month}', ${i})">
+                    ${t.category}
+                  </span>
+                </td>
+                <td><span class="source-label">${t.source}</span></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+// ═══════════════════════════════════════════════════════
+// RENDER: OVERVIEW
+// ═══════════════════════════════════════════════════════
+
+function renderOverview() {
+  const fy = APP_STATE.currentFY;
+  const fyData = APP_STATE.transactions[fy] || {};
+  const months = Object.keys(fyData).sort();
+  
+  let totalExpense = 0, totalTxns = 0;
+  const monthlySums = {};
+  
+  months.forEach(m => {
+    const sum = fyData[m].reduce((s, t) => s + t.amount, 0);
+    monthlySums[m] = sum;
+    totalExpense += sum;
+    totalTxns += fyData[m].length;
+  });
+  
+  const avgMonthly = months.length ? totalExpense / months.length : 0;
+  
+  // Stats
+  document.getElementById('overviewStats').innerHTML = `
+    <div class="stat-card">
+      <div class="stat-label">Total Expenses (${fy})</div>
+      <div class="stat-value red">${formatCurrency(totalExpense)}</div>
+      <div class="stat-sub">${totalTxns} transactions</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Avg Monthly</div>
+      <div class="stat-value yellow">${formatCurrency(avgMonthly)}</div>
+      <div class="stat-sub">${months.length} months tracked</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Highest Month</div>
+      <div class="stat-value red">${months.length ? formatCurrency(Math.max(...Object.values(monthlySums))) : '₹0'}</div>
+      <div class="stat-sub">${months.length ? getMonthLabel(Object.entries(monthlySums).sort((a,b)=>b[1]-a[1])[0][0]) : '-'}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Categories Used</div>
+      <div class="stat-value green">${new Set(months.flatMap(m => fyData[m].map(t => t.category))).size}</div>
+    </div>
+  `;
+  
+  // Trend Chart (SVG)
+  renderTrendChart(monthlySums);
+  
+  // Category breakdown for entire FY
+  const catTotals = {};
+  months.forEach(m => {
+    fyData[m].forEach(t => {
+      if(!catTotals[t.category]) catTotals[t.category] = { total: 0, count: 0 };
+      catTotals[t.category].total += t.amount;
+      catTotals[t.category].count++;
+    });
+  });
+  
+  const tbody = document.querySelector('#catBreakdownTable tbody');
+  tbody.innerHTML = Object.entries(catTotals)
+    .sort((a,b) => b[1].total - a[1].total)
+    .map(([cat, data]) => `
+      <tr>
+        <td><span class="category-pill" style="background:${getCategoryColor(cat)}22;color:${getCategoryColor(cat)};">${cat}</span></td>
+        <td style="text-align:right;font-weight:600;">${formatCurrency(data.total)}</td>
+        <td style="text-align:right;color:var(--text-secondary);">${totalExpense ? (data.total/totalExpense*100).toFixed(1) : 0}%</td>
+        <td style="text-align:right;">${data.count}</td>
+      </tr>
+    `).join('');
+}
+
+function renderTrendChart(monthlySums) {
+  const container = document.getElementById('trendChart');
+  const months = Object.keys(monthlySums).sort();
+  
+  if(months.length === 0) {
+    container.innerHTML = '<div class="empty-state"><div class="icon">📊</div><p>Upload statements to see trends</p></div>';
+    return;
+  }
+  
+  const maxVal = Math.max(...Object.values(monthlySums), 1);
+  const w = 800, h = 200, pad = 40;
+  const barW = Math.min(50, (w - pad*2) / months.length - 8);
+  
+  let bars = '';
+  months.forEach((m, i) => {
+    const val = monthlySums[m];
+    const barH = (val / maxVal) * (h - pad * 2);
+    const x = pad + i * ((w - pad*2) / months.length) + ((w - pad*2) / months.length - barW) / 2;
+    const y = h - pad - barH;
+    
+    bars += `
+      <rect x="${x}" y="${y}" width="${barW}" height="${barH}" rx="4" fill="var(--accent)" opacity="0.85">
+        <animate attributeName="height" from="0" to="${barH}" dur="0.5s" fill="freeze"/>
+        <animate attributeName="y" from="${h-pad}" to="${y}" dur="0.5s" fill="freeze"/>
+      </rect>
+      <text x="${x + barW/2}" y="${y - 6}" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="JetBrains Mono">${formatCurrency(val)}</text>
+      <text x="${x + barW/2}" y="${h - pad + 16}" text-anchor="middle" fill="var(--text-muted)" font-size="9" font-family="JetBrains Mono">${getShortMonth(m)}</text>
+    `;
+  });
+  
+  container.innerHTML = `
+    <svg viewBox="0 0 ${w} ${h+10}" width="100%" preserveAspectRatio="xMidYMid meet">
+      <line x1="${pad}" y1="${h-pad}" x2="${w-pad}" y2="${h-pad}" stroke="var(--border)" stroke-width="1"/>
+      ${bars}
+    </svg>
+  `;
+}
+
+// ═══════════════════════════════════════════════════════
+// RENDER: FY COMPARISON
+// ═══════════════════════════════════════════════════════
+
+function renderComparison() {
+  const fy = document.getElementById('fySelectComp').value || APP_STATE.currentFY;
+  const fyData = APP_STATE.transactions[fy] || {};
+  const months = Object.keys(fyData).sort();
+  
+  if(months.length === 0) {
+    document.getElementById('compHead').innerHTML = '<th>No data</th>';
+    document.getElementById('compBody').innerHTML = '<tr><td class="empty-state">Upload statements to see comparison</td></tr>';
+    return;
+  }
+  
+  // Collect all categories used
+  const allCats = new Set();
+  months.forEach(m => fyData[m].forEach(t => allCats.add(t.category)));
+  const cats = [...allCats].sort();
+  
+  // Build header
+  document.getElementById('compHead').innerHTML = `
+    <th>Category</th>
+    ${months.map(m => `<th>${getShortMonth(m)}</th>`).join('')}
+    <th>Total</th>
+    <th>Avg</th>
+  `;
+  
+  // Build body
+  let monthTotals = {};
+  months.forEach(m => monthTotals[m] = 0);
+  let grandTotal = 0;
+  
+  const rows = cats.map(cat => {
+    let catTotal = 0;
+    const cells = months.map(m => {
+      const sum = fyData[m].filter(t => t.category === cat).reduce((s,t) => s + t.amount, 0);
+      catTotal += sum;
+      monthTotals[m] += sum;
+      return `<td>${sum ? formatCurrency(sum) : '<span style="color:var(--text-muted)">-</span>'}</td>`;
+    }).join('');
+    grandTotal += catTotal;
+    
+    return `
+      <tr>
+        <td><span class="category-pill" style="background:${getCategoryColor(cat)}22;color:${getCategoryColor(cat)};font-size:10px;">${cat}</span></td>
+        ${cells}
+        <td style="font-weight:600;">${formatCurrency(catTotal)}</td>
+        <td>${formatCurrency(catTotal / months.length)}</td>
+      </tr>
+    `;
+  }).join('');
+  
+  // Total row
+  const totalRow = `
+    <tr class="total-row">
+      <td>TOTAL</td>
+      ${months.map(m => `<td>${formatCurrency(monthTotals[m])}</td>`).join('')}
+      <td>${formatCurrency(grandTotal)}</td>
+      <td>${formatCurrency(grandTotal / months.length)}</td>
+    </tr>
+  `;
+  
+  document.getElementById('compBody').innerHTML = rows + totalRow;
+}
+
+// ═══════════════════════════════════════════════════════
+// EXPORT
+// ═══════════════════════════════════════════════════════
+
+function exportMonthCSV(fy, month) {
+  const txns = APP_STATE.transactions[fy]?.[month] || [];
+  if(!txns.length) { showToast('No data to export', 'error'); return; }
+  
+  let csv = 'Date,Description,Amount,Category,Source,Source Type\n';
+  txns.forEach(t => {
+    csv += `${t.date},"${t.description}",${t.amount},"${t.category}","${t.source}","${t.sourceType}"\n`;
+  });
+  
+  downloadFile(csv, `expenses_${month}.csv`, 'text/csv');
+}
+
+function exportComparisonCSV() {
+  const fy = document.getElementById('fySelectComp').value || APP_STATE.currentFY;
+  const fyData = APP_STATE.transactions[fy] || {};
+  const months = Object.keys(fyData).sort();
+  
+  if(!months.length) { showToast('No data', 'error'); return; }
+  
+  const allCats = new Set();
+  months.forEach(m => fyData[m].forEach(t => allCats.add(t.category)));
+  
+  let csv = `Category,${months.map(m => getMonthLabel(m)).join(',')},Total,Average\n`;
+  
+  [...allCats].sort().forEach(cat => {
+    let catTotal = 0;
+    const vals = months.map(m => {
+      const sum = fyData[m].filter(t => t.category === cat).reduce((s,t) => s + t.amount, 0);
+      catTotal += sum;
+      return sum;
+    });
+    csv += `"${cat}",${vals.join(',')},${catTotal},${(catTotal/months.length).toFixed(0)}\n`;
+  });
+  
+  downloadFile(csv, `fy_comparison_${fy}.csv`, 'text/csv');
+}
+
+function downloadFile(content, filename, type) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ═══════════════════════════════════════════════════════
+// FY SELECTOR
+// ═══════════════════════════════════════════════════════
+
+function populateFYSelectors() {
+  const now = new Date();
+  const curYear = now.getFullYear();
+  const options = [];
+  for(let y = curYear - 3; y <= curYear + 1; y++) {
+    options.push(`FY${y}-${(y+1).toString().slice(2)}`);
+  }
+  
+  ['fySelect', 'fySelectComp'].forEach(id => {
+    const sel = document.getElementById(id);
+    sel.innerHTML = options.map(o => 
+      `<option value="${o}" ${o === APP_STATE.currentFY ? 'selected' : ''}>${o}</option>`
+    ).join('');
+  });
+}
+
+function changeFY() {
+  APP_STATE.currentFY = document.getElementById('fySelect').value;
+  document.getElementById('fySelectComp').value = APP_STATE.currentFY;
+  buildMonthNav();
+  renderAllViews();
+}
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+
+function renderAllViews() {
+  renderOverview();
+  renderComparison();
+}
+
+function initUI() {
+  populateFYSelectors();
+  buildMonthNav();
+  renderAllViews();
+  initUpload();
+}
+
+// Keyboard shortcut for custom category modal
+document.getElementById('customCatInput').addEventListener('keypress', e => {
+  if(e.key === 'Enter') addCustomCategory();
+});
+
+// Start
+document.addEventListener('DOMContentLoaded', () => {
+  initFirebase();
+});
+</script>
+</body>
+</html>
